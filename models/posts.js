@@ -57,7 +57,7 @@ const Posts = {
       .from(SHIPPER_POSTS_TABLE)
       .select(`
         *,
-        users:user ( id, first_name, last_name, company_name, account_type, profile_picture_url )
+        users:user ( id, first_name, last_name, company_name, account_type )
       `);
 
     if (origin_wilaya) query = query.eq("origin_wilaya", origin_wilaya);
@@ -155,7 +155,7 @@ const Posts = {
       .from(CLIENT_POSTS_TABLE)
       .select(`
         *,
-        users:user ( id, first_name, last_name, company_name, account_type, profile_picture_url )
+        users:user ( id, first_name, last_name, company_name, account_type )
       `);
 
     if (origin_wilaya) query = query.eq("origin_wilaya", origin_wilaya);
