@@ -4,7 +4,6 @@ const SHIPPER_POSTS_TABLE = process.env.SUPABASE_SHIPPER_POSTS_TABLE || "shipper
 const CLIENT_POSTS_TABLE = process.env.SUPABASE_CLIENT_POSTS_TABLE || "client_post";
 
 const Posts = {
-  // Optional legacy compatibility like your User model
   createTable: async () => true,
 
   // ---------------------------
@@ -12,9 +11,10 @@ const Posts = {
   // ---------------------------
   createShipperPost: async (postData) => {
     const payload = {
+      user: postData.user ?? null,
       origin_wilaya: postData.origin_wilaya,
       destination: postData.destination,
-      wilaya_passage: postData.wilaya_passage ?? null, // jsonb
+      wilaya_passage: postData.wilaya_passage ?? null,
       type: postData.type ?? null,
       weight: postData.weight ?? null,
       volume: postData.volume ?? null,
@@ -53,7 +53,12 @@ const Posts = {
     offset = 0,
     newestFirst = true,
   } = {}) => {
-    let query = supabase.from(SHIPPER_POSTS_TABLE).select("*");
+    let query = supabase
+      .from(SHIPPER_POSTS_TABLE)
+      .select(`
+        *,
+        users:user ( id, first_name, last_name, company_name, account_type, profile_picture_url )
+      `);
 
     if (origin_wilaya) query = query.eq("origin_wilaya", origin_wilaya);
     if (destination) query = query.eq("destination", destination);
@@ -71,7 +76,6 @@ const Posts = {
   },
 
   updateShipperPost: async (id, patch) => {
-    // Only send defined keys
     const payload = Object.fromEntries(
       Object.entries({
         origin_wilaya: patch.origin_wilaya,
@@ -110,6 +114,7 @@ const Posts = {
   // ---------------------------
   createClientPost: async (postData) => {
     const payload = {
+      user: postData.user ?? null,
       image: postData.image ?? null,
       description: postData.description ?? null,
       weight: postData.weight ?? null,
@@ -146,7 +151,12 @@ const Posts = {
     offset = 0,
     newestFirst = true,
   } = {}) => {
-    let query = supabase.from(CLIENT_POSTS_TABLE).select("*");
+    let query = supabase
+      .from(CLIENT_POSTS_TABLE)
+      .select(`
+        *,
+        users:user ( id, first_name, last_name, company_name, account_type, profile_picture_url )
+      `);
 
     if (origin_wilaya) query = query.eq("origin_wilaya", origin_wilaya);
     if (destination) query = query.eq("destination", destination);
