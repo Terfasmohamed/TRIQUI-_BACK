@@ -69,6 +69,7 @@ const getClientPosts = async (req, res) => {
 // ---------------------------
 const newShipperPost = async (req, res) => {
   try {
+    const userId = req.user?.userId;
     const {
       origin_wilaya,
       destination,
@@ -81,7 +82,6 @@ const newShipperPost = async (req, res) => {
       image,
     } = req.body;
 
-    // Minimal validation (based on your table)
     if (!origin_wilaya || !destination) {
       return res.status(400).json({
         message: "origin_wilaya and destination are required.",
@@ -89,12 +89,13 @@ const newShipperPost = async (req, res) => {
     }
 
     const post = await Posts.createShipperPost({
+      user: userId ?? null,
       origin_wilaya,
       destination,
-      wilaya_passage, // should be json / array / object (jsonb)
+      wilaya_passage,
       type,
-      weight: weight !== undefined && weight !== null && weight !== "" ? Number(weight) : null,
-      volume: volume !== undefined && volume !== null && volume !== "" ? Number(volume) : null,
+      weight: weight != null && weight !== "" ? Number(weight) : null,
+      volume: volume != null && volume !== "" ? Number(volume) : null,
       phone,
       description,
       image,
@@ -117,6 +118,7 @@ const newShipperPost = async (req, res) => {
 // ---------------------------
 const newClientPost = async (req, res) => {
   try {
+    const userId = req.user?.userId;
     const {
       image,
       description,
@@ -133,10 +135,11 @@ const newClientPost = async (req, res) => {
     }
 
     const post = await Posts.createClientPost({
+      user: userId ?? null,
       image,
       description,
-      weight: weight !== undefined && weight !== null && weight !== "" ? Number(weight) : null,
-      volume: volume !== undefined && volume !== null && volume !== "" ? Number(volume) : null,
+      weight: weight != null && weight !== "" ? Number(weight) : null,
+      volume: volume != null && volume !== "" ? Number(volume) : null,
       origin_wilaya,
       destination,
     });
