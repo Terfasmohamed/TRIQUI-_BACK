@@ -6,6 +6,11 @@ const authMiddleware = require("../middleware/authMiddleware");
 const {
   getShipperPosts,
   getClientPosts,
+
+  // ✅ NEW
+  getShipperPostById,
+  getClientPostById,
+
   newShipperPost,
   newClientPost,
   deleteShipperPost,
@@ -16,11 +21,15 @@ const {
 router.get("/shipper", getShipperPosts);
 router.get("/client", getClientPosts);
 
-// Create (you can remove authMiddleware if you want it public)
+// ✅ NEW: details
+router.get("/shipper/:id", getShipperPostById);
+router.get("/client/:id", getClientPostById);
+
+// Create
 router.post("/shipper", authMiddleware, newShipperPost);
 router.post("/client", authMiddleware, newClientPost);
 
-// Delete (usually protected)
+// Delete
 router.delete("/shipper/:id", authMiddleware, deleteShipperPost);
 router.delete("/client/:id", authMiddleware, deleteClientPost);
 

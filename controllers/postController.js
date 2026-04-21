@@ -213,12 +213,106 @@ const deleteClientPost = async (req, res) => {
     });
   }
 };
+// ---------------------------
+// GET /posts/shipper/:id
+// ---------------------------
+const getShipperPostById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!id) return res.status(400).json({ message: "Post id is required." });
+
+    const post = await Posts.getShipperPostById(id);
+    if (!post) return res.status(404).json({ message: "Shipper post not found." });
+
+    return res.status(200).json({
+      message: "Shipper post fetched successfully.",
+      post,
+    });
+  } catch (error) {
+    console.error("Error fetching shipper post by id:", error);
+    return res.status(500).json({
+      message: "An unexpected error occurred while fetching shipper post.",
+    });
+  }
+};
+
+// ---------------------------
+// GET /posts/client/:id
+// ---------------------------
+const getClientPostById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!id) return res.status(400).json({ message: "Post id is required." });
+
+    const post = await Posts.getClientPostById(id);
+    if (!post) return res.status(404).json({ message: "Client post not found." });
+
+    return res.status(200).json({
+      message: "Client post fetched successfully.",
+      post,
+    });
+  } catch (error) {
+    console.error("Error fetching client post by id:", error);
+    return res.status(500).json({
+      message: "An unexpected error occurred while fetching client post.",
+    });
+  }
+};
+// ✅ NEW: GET /posts/shipper/:id
+const getShipperPostById = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!id) return res.status(400).json({ message: "Post id is required." });
+
+    const post = await Posts.getShipperPostById(id);
+    if (!post) return res.status(404).json({ message: "Shipper post not found." });
+
+    return res.status(200).json({
+      message: "Shipper post fetched successfully.",
+      post,
+    });
+  } catch (error) {
+    console.error("Error fetching shipper post by id:", error);
+    return res.status(500).json({
+      message: "An unexpected error occurred while fetching shipper post.",
+    });
+  }
+};
+
+// ✅ NEW: GET /posts/client/:id
+const getClientPostById = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!id) return res.status(400).json({ message: "Post id is required." });
+
+    const post = await Posts.getClientPostById(id);
+    if (!post) return res.status(404).json({ message: "Client post not found." });
+
+    return res.status(200).json({
+      message: "Client post fetched successfully.",
+      post,
+    });
+  } catch (error) {
+    console.error("Error fetching client post by id:", error);
+    return res.status(500).json({
+      message: "An unexpected error occurred while fetching client post.",
+    });
+  }
+};
 
 module.exports = {
   getShipperPosts,
   getClientPosts,
+
+  // ✅ NEW
+  getShipperPostById,
+  getClientPostById,
+
   newShipperPost,
   newClientPost,
   deleteShipperPost,
   deleteClientPost,
 };
+
