@@ -92,3 +92,74 @@ for all
 to service_role
 using (true)
 with check (true);
+
+-- ============================================================
+-- client_post table
+-- ============================================================
+create table if not exists public.client_post (
+  id bigserial primary key,
+  "user" bigint references public.users(id) on delete set null,
+  image text,
+  description text,
+  weight numeric,
+  volume numeric,
+  origin_wilaya varchar(120) not null,
+  destination varchar(120) not null,
+  phone varchar(30),
+  delivery_date date,
+  created_at timestamptz not null default now()
+);
+
+-- If the table already existed without delivery_date, add it safely:
+alter table public.client_post
+  add column if not exists delivery_date date;
+
+alter table public.client_post enable row level security;
+revoke all on table public.client_post from anon, authenticated;
+grant all on table public.client_post to service_role;
+
+drop policy if exists client_post_service_role_only on public.client_post;
+create policy client_post_service_role_only
+on public.client_post
+for all
+to service_role
+using (true)
+with check (true);
+
+-- ============================================================
+-- shipper_post table
+-- ============================================================
+create table if not exists public.shipper_post (
+  id bigserial primary key,
+  "user" bigint references public.users(id) on delete set null,
+  origin_wilaya varchar(120) not null,
+  destination varchar(120) not null,
+  wilaya_passage varchar(120),
+  type varchar(80),
+  weight numeric,
+  volume numeric,
+  phone varchar(30),
+  description text,
+  image text,
+  availability_date date,
+  created_at timestamptz not null default now()
+);
+
+alter table public.shipper_post enable row level security;
+revoke all on table public.shipper_post from anon, authenticated;
+grant all on table public.shipper_post to service_role;
+
+drop policy if exists shipper_post_service_role_only on public.shipper_post;
+create policy shipper_post_service_role_only
+on public.shipper_post
+for all
+to service_role
+using (true)
+with check (true);
+
+-- ============================================================
+-- users table: missing columns migration
+-- ============================================================
+alter table public.users
+  add column if not exists status text default 'disponible',
+  add column if not exists image text;

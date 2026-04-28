@@ -184,7 +184,7 @@ const User = {
         const { data, error } = await supabase
             .from(USERS_TABLE)
             .update({
-                profile_picture_url: onboardingData.profile_picture_url || null,
+                image: onboardingData.profile_picture_url || onboardingData.image || null,
                 operating_city: onboardingData.operating_city,
                 delivery_focus: onboardingData.delivery_focus,
                 vehicle_type: onboardingData.vehicle_type || null,
@@ -223,6 +223,12 @@ const User = {
                 .eq("id", userId)
                 .select("*")
                 .single();
+
+            if (error) {
+                console.error("❌ Erreur Supabase Update :", error.message);
+            } else {
+                console.log("✅ Données brutes Supabase :", JSON.stringify(data, null, 2));
+            }
 
             if (!error) {
                 return data;

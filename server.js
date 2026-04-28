@@ -4,6 +4,7 @@ const cors = require("cors");
 
 const authRoutes = require("./routes/authRoutes");
 const postRoutes = require("./routes/postRoutes");
+const storageRoutes = require("./routes/storageRoutes");
 
 const app = express();
 
@@ -13,6 +14,7 @@ app.use(cors());
 // Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/posts", postRoutes);
+app.use("/api/storage", storageRoutes);
 
 app.get("/", (req, res) => {
   res.send("API TriQI+ est en ligne !");

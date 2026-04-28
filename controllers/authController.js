@@ -165,13 +165,14 @@ const serializeUserProfile = (user) => ({
     companyName: user.company_name || "",
     companyAddress: user.company_address || "",
     companyWebsite: user.company_website || "",
-    profilePictureUrl: user.profile_picture_url || null,
+    profilePictureUrl: user.image || user.profile_picture_url || null, // ✅ Utilise "image" car c'est le nom dans ta BD
     operatingCity: user.operating_city || "",
     deliveryFocus: user.delivery_focus || "",
     vehicleType: user.vehicle_type || "",
     companySize: user.company_size || "",
     averageDailyOrders: user.average_daily_orders ?? null,
     notificationsEnabled: user.notifications_enabled ?? true,
+    status: user.status || "disponible", // ✅ NEW
     onboardingCompleted: !!user.onboarding_completed,
 });
 
@@ -320,7 +321,7 @@ const login = async (req, res) => {
                 firstName: user.account_type === "enterprise" ? (user.company_name || user.first_name) : user.first_name,
                 role: user.role,
                 accountType: user.account_type,
-                profilePictureUrl: user.profile_picture_url || null,
+                profilePictureUrl: user.image || user.profile_picture_url || null,
                 onboardingCompleted: !!user.onboarding_completed,
             }
         });
@@ -569,7 +570,7 @@ const completeProfile = async (req, res) => {
                         : updatedUser.first_name,
                 role: updatedUser.role,
                 accountType: updatedUser.account_type,
-                profilePictureUrl: updatedUser.profile_picture_url || null,
+                profilePictureUrl: updatedUser.image || updatedUser.profile_picture_url || null,
                 onboardingCompleted: !!updatedUser.onboarding_completed,
             },
         });
@@ -629,6 +630,7 @@ const updateProfile = async (req, res) => {
             companySize,
             averageDailyOrders,
             notificationsEnabled,
+            status, // ✅ NEW
         } = req.body;
 
         const normalizedEmail =
@@ -699,11 +701,14 @@ const updateProfile = async (req, res) => {
             email: normalizedEmail,
             phone: normalizedPhone,
             date_of_birth: dateOfBirth !== undefined ? (dateOfBirth || null) : undefined,
-            profile_picture_url: profilePictureUrl !== undefined ? normalizeOptionalString(profilePictureUrl) : undefined,
+            image: profilePictureUrl !== undefined ? normalizeOptionalString(profilePictureUrl) : undefined, // ✅ On utilise "image"
             operating_city: operatingCity !== undefined ? normalizeOptionalString(operatingCity) : undefined,
             delivery_focus: deliveryFocus !== undefined ? normalizeOptionalString(deliveryFocus) : undefined,
             notifications_enabled: typeof notificationsEnabled === "boolean" ? notificationsEnabled : undefined,
+            status: status !== undefined ? normalizeOptionalString(status) : undefined, // ✅ NEW
         };
+
+        console.log("💾 Mise à jour du profil avec :", JSON.stringify(updateData, null, 2));
 
         if (existingUser.account_type === "individual") {
             updateData.vehicle_type = vehicleType !== undefined ? normalizeOptionalString(vehicleType) : undefined;
@@ -722,6 +727,7 @@ const updateProfile = async (req, res) => {
         }
 
         const updatedUser = await User.updateProfile(userId, updateData);
+        console.log("✅ Profil mis à jour en base :", JSON.stringify(updatedUser, null, 2));
 
         return res.status(200).json({
             message: "Profile updated successfully.",

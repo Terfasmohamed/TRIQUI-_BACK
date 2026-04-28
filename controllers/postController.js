@@ -80,6 +80,7 @@ const newShipperPost = async (req, res) => {
       phone,
       description,
       image,
+      availability_date,
     } = req.body;
 
     if (!origin_wilaya || !destination) {
@@ -99,6 +100,7 @@ const newShipperPost = async (req, res) => {
       phone,
       description,
       image,
+      availability_date,
     });
 
     return res.status(201).json({
@@ -126,6 +128,8 @@ const newClientPost = async (req, res) => {
       volume,
       origin_wilaya,
       destination,
+      delivery_date,
+      phone,
     } = req.body;
 
     if (!origin_wilaya || !destination) {
@@ -142,6 +146,8 @@ const newClientPost = async (req, res) => {
       volume: volume != null && volume !== "" ? Number(volume) : null,
       origin_wilaya,
       destination,
+      delivery_date,
+      phone,
     });
 
     return res.status(201).json({
@@ -210,53 +216,6 @@ const deleteClientPost = async (req, res) => {
     console.error("Error deleting client post:", error);
     return res.status(500).json({
       message: "An unexpected error occurred while deleting client post.",
-    });
-  }
-};
-// ---------------------------
-// GET /posts/shipper/:id
-// ---------------------------
-const getShipperPostById = async (req, res) => {
-  try {
-    const { id } = req.params;
-
-    if (!id) return res.status(400).json({ message: "Post id is required." });
-
-    const post = await Posts.getShipperPostById(id);
-    if (!post) return res.status(404).json({ message: "Shipper post not found." });
-
-    return res.status(200).json({
-      message: "Shipper post fetched successfully.",
-      post,
-    });
-  } catch (error) {
-    console.error("Error fetching shipper post by id:", error);
-    return res.status(500).json({
-      message: "An unexpected error occurred while fetching shipper post.",
-    });
-  }
-};
-
-// ---------------------------
-// GET /posts/client/:id
-// ---------------------------
-const getClientPostById = async (req, res) => {
-  try {
-    const { id } = req.params;
-
-    if (!id) return res.status(400).json({ message: "Post id is required." });
-
-    const post = await Posts.getClientPostById(id);
-    if (!post) return res.status(404).json({ message: "Client post not found." });
-
-    return res.status(200).json({
-      message: "Client post fetched successfully.",
-      post,
-    });
-  } catch (error) {
-    console.error("Error fetching client post by id:", error);
-    return res.status(500).json({
-      message: "An unexpected error occurred while fetching client post.",
     });
   }
 };
