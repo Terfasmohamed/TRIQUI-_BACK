@@ -1,73 +1,100 @@
 const Posts = require("../models/posts");
 
-// ---------------------------
-// GET /shipper-posts
-// ---------------------------
-const getShipperPosts = async (req, res) => {
+function parseNumber(value) {
+  if (value === undefined || value === null || value === "") return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+}
+
+function parsePagination({ limit, offset } = {}) {
+  const numericLimit = Number(limit);
+  const numericOffset = Number(offset);
+  return {
+    limit:
+      Number.isFinite(numericLimit) && numericLimit > 0
+        ? Math.min(numericLimit, 100)
+        : 20,
+    offset:
+      Number.isFinite(numericOffset) && numericOffset >= 0 ? numericOffset : 0,
+  };
+}
+
+function ownsPost(post, userId) {
+  if (!post || userId === undefined || userId === null) return false;
+  if (typeof post.user === "object") return Number(post.user?.id) === Number(userId);
+  return Number(post.user) === Number(userId);
+}
+
+function validateRouteFields({ origin_wilaya, destination }) {
+  if (!origin_wilaya || !destination) {
+    return "Origin and destination are required.";
+  }
+  if (origin_wilaya === destination) {
+    return "Origin and destination must be different.";
+  }
+  return null;
+}
+
+async function getShipperPosts(req, res, next) {
   try {
-    const {
-      origin_wilaya,
-      destination,
-      type,
-      phone,
-      limit,
-      offset,
-      newestFirst,
-    } = req.query;
+    const { origin_wilaya, destination, type, q } = req.query;
+    const { limit, offset } = parsePagination(req.query);
 
     const posts = await Posts.listShipperPosts({
       origin_wilaya,
       destination,
       type,
-      phone,
-      limit: limit ? Number(limit) : undefined,
-      offset: offset ? Number(offset) : undefined,
-      newestFirst: newestFirst === undefined ? true : newestFirst !== "false",
+      q,
+      limit,
+      offset,
     });
 
-    return res.status(200).json({
-      message: "Shipper posts fetched successfully.",
-      posts,
-    });
+    return res.status(200).json({ posts });
   } catch (error) {
-    console.error("Error fetching shipper posts:", error);
-    return res.status(500).json({
-      message: "An unexpected error occurred while fetching shipper posts.",
-    });
+    next(error);
   }
-};
+}
 
-// ---------------------------
-// GET /client-posts
-// ---------------------------
-const getClientPosts = async (req, res) => {
+async function getClientPosts(req, res, next) {
   try {
-    const { origin_wilaya, destination, limit, offset, newestFirst } = req.query;
+    const { origin_wilaya, destination, q } = req.query;
+    const { limit, offset } = parsePagination(req.query);
 
     const posts = await Posts.listClientPosts({
       origin_wilaya,
       destination,
-      limit: limit ? Number(limit) : undefined,
-      offset: offset ? Number(offset) : undefined,
-      newestFirst: newestFirst === undefined ? true : newestFirst !== "false",
+      q,
+      limit,
+      offset,
     });
 
-    return res.status(200).json({
-      message: "Client posts fetched successfully.",
-      posts,
-    });
+    return res.status(200).json({ posts });
   } catch (error) {
-    console.error("Error fetching client posts:", error);
-    return res.status(500).json({
-      message: "An unexpected error occurred while fetching client posts.",
-    });
+    next(error);
   }
-};
+}
 
-// ---------------------------
-// POST /shipper-posts
-// ---------------------------
-const newShipperPost = async (req, res) => {
+async function getShipperPostById(req, res, next) {
+  try {
+    const post = await Posts.getShipperPostById(req.params.id);
+    if (!post) return res.status(404).json({ message: "Trip not found." });
+    return res.status(200).json({ post });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function getClientPostById(req, res, next) {
+  try {
+    const post = await Posts.getClientPostById(req.params.id);
+    if (!post) return res.status(404).json({ message: "Request not found." });
+    return res.status(200).json({ post });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function createShipperPost(req, res, next) {
   try {
     const userId = req.user?.userId;
     const {
@@ -83,195 +110,221 @@ const newShipperPost = async (req, res) => {
       availability_date,
     } = req.body;
 
-    if (!origin_wilaya || !destination) {
-      return res.status(400).json({
-        message: "origin_wilaya and destination are required.",
-      });
-    }
+    const routeError = validateRouteFields({ origin_wilaya, destination });
+    if (routeError) return res.status(400).json({ message: routeError });
 
     const post = await Posts.createShipperPost({
-      user: userId ?? null,
+      user: userId,
       origin_wilaya,
       destination,
       wilaya_passage,
       type,
-      weight: weight != null && weight !== "" ? Number(weight) : null,
-      volume: volume != null && volume !== "" ? Number(volume) : null,
+      weight: parseNumber(weight),
+      volume: parseNumber(volume),
       phone,
       description,
       image,
       availability_date,
     });
 
-    return res.status(201).json({
-      message: "Shipper post created successfully.",
-      post,
-    });
+    return res.status(201).json({ post });
   } catch (error) {
-    console.error("Error creating shipper post:", error);
-    return res.status(500).json({
-      message: "An unexpected error occurred while creating shipper post.",
-    });
+    next(error);
   }
-};
+}
 
-// ---------------------------
-// POST /client-posts
-// ---------------------------
-const newClientPost = async (req, res) => {
+async function createClientPost(req, res, next) {
   try {
     const userId = req.user?.userId;
     const {
-      image,
-      description,
+      origin_wilaya,
+      destination,
       weight,
       volume,
-      origin_wilaya,
-      destination,
-      delivery_date,
       phone,
+      description,
+      image,
+      delivery_date,
     } = req.body;
 
-    if (!origin_wilaya || !destination) {
-      return res.status(400).json({
-        message: "origin_wilaya and destination are required.",
-      });
-    }
+    const routeError = validateRouteFields({ origin_wilaya, destination });
+    if (routeError) return res.status(400).json({ message: routeError });
 
     const post = await Posts.createClientPost({
-      user: userId ?? null,
-      image,
-      description,
-      weight: weight != null && weight !== "" ? Number(weight) : null,
-      volume: volume != null && volume !== "" ? Number(volume) : null,
+      user: userId,
       origin_wilaya,
       destination,
-      delivery_date,
+      weight: parseNumber(weight),
+      volume: parseNumber(volume),
       phone,
+      description,
+      image,
+      delivery_date,
     });
 
-    return res.status(201).json({
-      message: "Client post created successfully.",
-      post,
-    });
+    return res.status(201).json({ post });
   } catch (error) {
-    console.error("Error creating client post:", error);
-    return res.status(500).json({
-      message: "An unexpected error occurred while creating client post.",
-    });
+    next(error);
   }
-};
+}
 
-// ---------------------------
-// DELETE /shipper-posts/:id
-// ---------------------------
-const deleteShipperPost = async (req, res) => {
+async function updateShipperPost(req, res, next) {
   try {
-    const { id } = req.params;
-
-    if (!id) {
-      return res.status(400).json({ message: "Post id is required." });
+    const existing = await Posts.getShipperPostById(req.params.id);
+    if (!existing) return res.status(404).json({ message: "Trip not found." });
+    if (!ownsPost(existing, req.user?.userId)) {
+      return res.status(403).json({ message: "You can only edit your own trips." });
     }
 
-    const existing = await Posts.getShipperPostById(id);
-    if (!existing) {
-      return res.status(404).json({ message: "Shipper post not found." });
+    const {
+      origin_wilaya,
+      destination,
+      wilaya_passage,
+      type,
+      weight,
+      volume,
+      phone,
+      description,
+      image,
+      availability_date,
+    } = req.body;
+
+    const routeError = validateRouteFields({ origin_wilaya, destination });
+    if (routeError) return res.status(400).json({ message: routeError });
+
+    const post = await Posts.updateShipperPost(req.params.id, {
+      user: existing.user?.id ?? existing.user,
+      origin_wilaya,
+      destination,
+      wilaya_passage,
+      type,
+      weight: parseNumber(weight),
+      volume: parseNumber(volume),
+      phone,
+      description,
+      image,
+      availability_date,
+    });
+
+    return res.status(200).json({ post });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function updateClientPost(req, res, next) {
+  try {
+    const existing = await Posts.getClientPostById(req.params.id);
+    if (!existing) return res.status(404).json({ message: "Request not found." });
+    if (!ownsPost(existing, req.user?.userId)) {
+      return res.status(403).json({ message: "You can only edit your own requests." });
     }
 
-    await Posts.deleteShipperPost(id);
+    const {
+      origin_wilaya,
+      destination,
+      weight,
+      volume,
+      phone,
+      description,
+      image,
+      delivery_date,
+    } = req.body;
 
-    return res.status(200).json({
-      message: "Shipper post deleted successfully.",
+    const routeError = validateRouteFields({ origin_wilaya, destination });
+    if (routeError) return res.status(400).json({ message: routeError });
+
+    const post = await Posts.updateClientPost(req.params.id, {
+      user: existing.user?.id ?? existing.user,
+      origin_wilaya,
+      destination,
+      weight: parseNumber(weight),
+      volume: parseNumber(volume),
+      phone,
+      description,
+      image,
+      delivery_date,
     });
+
+    return res.status(200).json({ post });
   } catch (error) {
-    console.error("Error deleting shipper post:", error);
-    return res.status(500).json({
-      message: "An unexpected error occurred while deleting shipper post.",
-    });
+    next(error);
   }
-};
+}
 
-// ---------------------------
-// DELETE /client-posts/:id
-// ---------------------------
-const deleteClientPost = async (req, res) => {
+async function deleteShipperPost(req, res, next) {
   try {
-    const { id } = req.params;
-
-    if (!id) {
-      return res.status(400).json({ message: "Post id is required." });
+    const post = await Posts.getShipperPostById(req.params.id);
+    if (!post) return res.status(404).json({ message: "Trip not found." });
+    if (!ownsPost(post, req.user?.userId)) {
+      return res.status(403).json({ message: "You can only delete your own trips." });
     }
 
-    const existing = await Posts.getClientPostById(id);
-    if (!existing) {
-      return res.status(404).json({ message: "Client post not found." });
+    await Posts.deleteShipperPost(req.params.id);
+    return res.status(200).json({ message: "Trip deleted." });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function deleteClientPost(req, res, next) {
+  try {
+    const post = await Posts.getClientPostById(req.params.id);
+    if (!post) return res.status(404).json({ message: "Request not found." });
+    if (!ownsPost(post, req.user?.userId)) {
+      return res.status(403).json({ message: "You can only delete your own requests." });
     }
 
-    await Posts.deleteClientPost(id);
-
-    return res.status(200).json({
-      message: "Client post deleted successfully.",
-    });
+    await Posts.deleteClientPost(req.params.id);
+    return res.status(200).json({ message: "Request deleted." });
   } catch (error) {
-    console.error("Error deleting client post:", error);
-    return res.status(500).json({
-      message: "An unexpected error occurred while deleting client post.",
-    });
+    next(error);
   }
-};
-// ✅ NEW: GET /posts/shipper/:id
-const getShipperPostById = async (req, res) => {
+}
+
+async function getMyPosts(req, res, next) {
   try {
-    const { id } = req.params;
-    if (!id) return res.status(400).json({ message: "Post id is required." });
-
-    const post = await Posts.getShipperPostById(id);
-    if (!post) return res.status(404).json({ message: "Shipper post not found." });
-
-    return res.status(200).json({
-      message: "Shipper post fetched successfully.",
-      post,
-    });
+    const data = await Posts.listMyPosts(req.user?.userId);
+    return res.status(200).json(data);
   } catch (error) {
-    console.error("Error fetching shipper post by id:", error);
-    return res.status(500).json({
-      message: "An unexpected error occurred while fetching shipper post.",
-    });
+    next(error);
   }
-};
+}
 
-// ✅ NEW: GET /posts/client/:id
-const getClientPostById = async (req, res) => {
+async function getClientPostMatches(req, res, next) {
   try {
-    const { id } = req.params;
-    if (!id) return res.status(400).json({ message: "Post id is required." });
-
-    const post = await Posts.getClientPostById(id);
-    if (!post) return res.status(404).json({ message: "Client post not found." });
-
-    return res.status(200).json({
-      message: "Client post fetched successfully.",
-      post,
-    });
+    const post = await Posts.getClientPostById(req.params.id);
+    if (!post) return res.status(404).json({ message: "Request not found." });
+    const matches = await Posts.findShipperMatchesForClientPost(post);
+    return res.status(200).json({ matches });
   } catch (error) {
-    console.error("Error fetching client post by id:", error);
-    return res.status(500).json({
-      message: "An unexpected error occurred while fetching client post.",
-    });
+    next(error);
   }
-};
+}
+
+async function getShipperPostMatches(req, res, next) {
+  try {
+    const post = await Posts.getShipperPostById(req.params.id);
+    if (!post) return res.status(404).json({ message: "Trip not found." });
+    const matches = await Posts.findClientMatchesForShipperPost(post);
+    return res.status(200).json({ matches });
+  } catch (error) {
+    next(error);
+  }
+}
 
 module.exports = {
   getShipperPosts,
   getClientPosts,
-
-  // ✅ NEW
   getShipperPostById,
   getClientPostById,
-
-  newShipperPost,
-  newClientPost,
+  createShipperPost,
+  createClientPost,
+  updateShipperPost,
+  updateClientPost,
   deleteShipperPost,
   deleteClientPost,
+  getMyPosts,
+  getClientPostMatches,
+  getShipperPostMatches,
 };
-

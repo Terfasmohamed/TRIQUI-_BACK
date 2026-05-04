@@ -1,46 +1,46 @@
-const supabase = require("../config/supabase");
 const crypto = require("crypto");
+const path = require("path");
+const supabase = require("../config/supabase");
+const env = require("../config/env");
 
-const uploadFile = async (req, res) => {
+const ALLOWED_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
+
+async function uploadFile(req, res, next) {
   try {
-    if (!req.file) {
+    const file = req.file;
+    if (!file) {
       return res.status(400).json({ message: "No file uploaded." });
     }
+    if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
+      return res.status(400).json({ message: "Unsupported image format." });
+    }
 
-    const file = req.file;
-    const fileExt = file.originalname.split(".").pop();
-    const fileName = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}.${fileExt}`;
+    const safeExtension = (path.extname(file.originalname) || "").toLowerCase().replace(/[^a-z0-9.]/g, "");
+    const fileName = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}${safeExtension || ""}`;
     const filePath = `uploads/${fileName}`;
 
-    const { data, error } = await supabase.storage
-      .from("photos")
+    const { error: uploadError } = await supabase.storage
+      .from(env.storageBucket)
       .upload(filePath, file.buffer, {
         contentType: file.mimetype,
         upsert: false,
       });
 
-    if (error) {
-      console.error("Supabase Storage Error:", error);
-      return res.status(500).json({ message: "Failed to upload to storage." });
+    if (uploadError) {
+      return res.status(500).json({ message: "Failed to upload file." });
     }
 
-    // Obtenir l'URL publique
-    const { data: { publicUrl } } = supabase.storage
-      .from("photos")
-      .getPublicUrl(filePath);
+    const { data } = supabase.storage.from(env.storageBucket).getPublicUrl(filePath);
 
-    console.log("📸 Image Uploadée :", publicUrl);
-
-    return res.status(200).json({
-      message: "File uploaded successfully.",
-      url: publicUrl,
-    });
+    return res.status(200).json({ url: data.publicUrl });
   } catch (error) {
-    console.error("Upload Controller Error:", error);
-    return res.status(500).json({ message: "An unexpected error occurred during upload." });
+    next(error);
   }
-};
+}
 
-module.exports = {
-  uploadFile,
-};
+module.exports = { uploadFile };

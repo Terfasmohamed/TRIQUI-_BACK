@@ -1,53 +1,38 @@
 const express = require("express");
 const router = express.Router();
-const authMiddleware = require("../middleware/authMiddleware");
 
-// On importe les 5 fonctions du "Cerveau" (le contrôleur)
+const authMiddleware = require("../middleware/authMiddleware");
+const rateLimit = require("../middleware/rateLimit");
 const {
-	register,
-	login,
-	forgotPassword,
-	verifyOTP,
-	resetPassword,
-	completeProfile,
-	getProfile,
-	updateProfile,
+  register,
+  login,
+  forgotPassword,
+  verifyResetOtp,
+  resetPassword,
+  sendEmailVerification,
+  verifyEmail,
+  completeProfile,
+  getProfile,
+  updateProfile,
 } = require("../controllers/authController");
 
-/**
- * Routes d'Authentification
- * 
- * Justification pour le prof : Le fichier route ne contient AUCUNE logique (pas de if/else ou de requêtes BDD).
- * Il ne fait que lier une URL (ex: /register) à une fonction du contrôleur (ex: register).
- * C'est le principe central du contrôleur de l'architecture MVC !
- * 
- * Routes disponibles :
- *   POST /api/auth/register        — Créer un compte
- *   POST /api/auth/login           — Se connecter
- *   POST /api/auth/forgot-password — Demander un code OTP par email
- *   POST /api/auth/verify-otp      — Vérifier le code OTP
- *   POST /api/auth/reset-password  — Réinitialiser le mot de passe
- */
+const FIVE_MINUTES = 5 * 60 * 1000;
 
-// Route POST : Créer un compte (Sign Up)
-router.post("/register", register);
+const authLimiter = rateLimit({ windowMs: FIVE_MINUTES, max: 10 });
+const otpLimiter = rateLimit({ windowMs: FIVE_MINUTES, max: 5 });
 
-// Route POST : Se connecter (Log In)
-router.post("/login", login);
+router.post("/register", authLimiter, register);
+router.post("/login", authLimiter, login);
 
-// Route POST : Mot de passe oublié (envoie un code OTP par email)
-router.post("/forgot-password", forgotPassword);
+router.post("/send-email-otp", otpLimiter, sendEmailVerification);
+router.post("/verify-email", otpLimiter, verifyEmail);
 
-// Route POST : Vérifier le code OTP saisi par l'utilisateur
-router.post("/verify-otp", verifyOTP);
+router.post("/forgot-password", otpLimiter, forgotPassword);
+router.post("/verify-otp", otpLimiter, verifyResetOtp);
+router.post("/reset-password", authLimiter, resetPassword);
 
-// Route POST : Réinitialiser le mot de passe avec le token temporaire
-router.post("/reset-password", resetPassword);
+router.post("/complete-profile", authLimiter, completeProfile);
 
-// Route POST : Compléter le profil après inscription
-router.post("/complete-profile", completeProfile);
-
-// Routes protégées : profil connecté
 router.get("/profile", authMiddleware, getProfile);
 router.put("/profile", authMiddleware, updateProfile);
 
