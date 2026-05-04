@@ -7,15 +7,19 @@ const CLIENT_TABLE = env.clientPostsTable;
 const USER_SELECT = `id, first_name, last_name, company_name, account_type, image`;
 
 function serializePassage(value) {
-  if (Array.isArray(value)) return value.join(",");
-  if (typeof value === "string") return value;
+  if (Array.isArray(value)) return value.map(v => String(v).replace(/[\\"[\]]/g, '')).join(",");
+  if (typeof value === "string") return value.replace(/[\\"[\]]/g, '');
   return null;
 }
 
 function deserializePassage(value) {
-  if (Array.isArray(value)) return value;
+  if (Array.isArray(value)) return value.map(v => String(v).replace(/[\\"[\]]/g, ''));
   if (typeof value === "string" && value.length > 0) {
-    return value.split(",").map((entry) => entry.trim()).filter(Boolean);
+    // Clean potential legacy JSON characters or escaping artifacts
+    return value
+      .split(",")
+      .map((entry) => entry.replace(/[\\"[\]]/g, '').trim())
+      .filter(Boolean);
   }
   return [];
 }
@@ -24,7 +28,9 @@ function shipperPayload(input) {
   return {
     user: input.user ?? null,
     origin_wilaya: input.origin_wilaya,
+    origin_commune: input.origin_commune ?? null,
     destination: input.destination,
+    destination_commune: input.destination_commune ?? null,
     wilaya_passage: serializePassage(input.wilaya_passage),
     type: input.type ?? null,
     weight: input.weight ?? null,
@@ -44,7 +50,9 @@ function clientPayload(input) {
     weight: input.weight ?? null,
     volume: input.volume ?? null,
     origin_wilaya: input.origin_wilaya,
+    origin_commune: input.origin_commune ?? null,
     destination: input.destination,
+    destination_commune: input.destination_commune ?? null,
     phone: input.phone ?? null,
     delivery_date: input.delivery_date ?? null,
   };
@@ -59,10 +67,20 @@ function escapeIlikeWildcards(value) {
   return String(value).replace(/[\\%_]/g, (match) => `\\${match}`);
 }
 
+// Replace the listShipperPosts logic with this:
+
 async function listShipperPosts({
   origin_wilaya,
+  origin_commune,
   destination,
+  destination_commune,
   type,
+  min_weight,
+  max_weight,
+  min_volume,
+  max_volume,
+  date_from,
+  date_to,
   q,
   excludeId,
   limit = 20,
@@ -74,9 +92,39 @@ async function listShipperPosts({
     .order("created_at", { ascending: false })
     .range(offset, offset + limit - 1);
 
-  if (origin_wilaya) query = query.eq("origin_wilaya", origin_wilaya);
-  if (destination) query = query.eq("destination", destination);
+  if (origin_wilaya) {
+    const origins = Array.isArray(origin_wilaya) ? origin_wilaya : origin_wilaya.split(",").map(s => s.trim());
+    query = query.in("origin_wilaya", origins);
+  }
+  if (origin_commune) {
+    const communes = Array.isArray(origin_commune) ? origin_commune : origin_commune.split(",").map(s => s.trim());
+    query = query.in("origin_commune", communes);
+  }
+
+  if (destination) {
+    const dests = Array.isArray(destination) ? destination : destination.split(",").map(s => s.trim());
+    query = query.in("destination", dests);
+  }
+  if (destination_commune) {
+    const communes = Array.isArray(destination_commune) ? destination_commune : destination_commune.split(",").map(s => s.trim());
+    query = query.in("destination_commune", communes);
+  }
+
   if (type) query = query.eq("type", type);
+  if (min_weight) query = query.gte("weight", min_weight);
+  if (max_weight) query = query.lte("weight", max_weight);
+  if (min_volume) query = query.gte("volume", min_volume);
+  if (max_volume) query = query.lte("volume", max_volume);
+
+  if (date_from) {
+    const dFrom = date_from.split("T")[0];
+    query = query.gte("availability_date", dFrom);
+  }
+  if (date_to) {
+    const dTo = date_to.split("T")[0];
+    query = query.lte("availability_date", dTo);
+  }
+
   if (excludeId) query = query.neq("id", excludeId);
   if (q && typeof q === "string" && q.trim()) {
     const term = `%${escapeIlikeWildcards(q.trim())}%`;
@@ -86,13 +134,24 @@ async function listShipperPosts({
   }
 
   const { data, error } = await query;
-  if (error) throw error;
+  if (error) {
+    console.error("Supabase Error in listShipperPosts:", error);
+    throw error;
+  }
   return (data || []).map(decorateShipperPost);
 }
 
 async function listClientPosts({
   origin_wilaya,
+  origin_commune,
   destination,
+  destination_commune,
+  min_weight,
+  max_weight,
+  min_volume,
+  max_volume,
+  date_from,
+  date_to,
   q,
   excludeId,
   limit = 20,
@@ -104,8 +163,34 @@ async function listClientPosts({
     .order("created_at", { ascending: false })
     .range(offset, offset + limit - 1);
 
-  if (origin_wilaya) query = query.eq("origin_wilaya", origin_wilaya);
-  if (destination) query = query.eq("destination", destination);
+  if (origin_wilaya) {
+    const origins = Array.isArray(origin_wilaya) ? origin_wilaya : origin_wilaya.split(",").map(s => s.trim());
+    query = query.in("origin_wilaya", origins);
+  }
+  if (origin_commune) {
+    const communes = Array.isArray(origin_commune) ? origin_commune : origin_commune.split(",").map(s => s.trim());
+    query = query.in("origin_commune", communes);
+  }
+  if (destination) {
+    const dests = Array.isArray(destination) ? destination : destination.split(",").map(s => s.trim());
+    query = query.in("destination", dests);
+  }
+  if (destination_commune) {
+    const communes = Array.isArray(destination_commune) ? destination_commune : destination_commune.split(",").map(s => s.trim());
+    query = query.in("destination_commune", communes);
+  }
+  if (min_weight) query = query.gte("weight", min_weight);
+  if (max_weight) query = query.lte("weight", max_weight);
+  if (min_volume) query = query.gte("volume", min_volume);
+  if (max_volume) query = query.lte("volume", max_volume);
+  if (date_from) {
+    const dFrom = date_from.split("T")[0];
+    query = query.gte("delivery_date", dFrom);
+  }
+  if (date_to) {
+    const dTo = date_to.split("T")[0];
+    query = query.lte("delivery_date", dTo);
+  }
   if (excludeId) query = query.neq("id", excludeId);
   if (q && typeof q === "string" && q.trim()) {
     const term = `%${escapeIlikeWildcards(q.trim())}%`;
@@ -115,7 +200,10 @@ async function listClientPosts({
   }
 
   const { data, error } = await query;
-  if (error) throw error;
+  if (error) {
+    console.error("Supabase Error in listClientPosts:", error);
+    throw error;
+  }
   return data || [];
 }
 
@@ -219,26 +307,46 @@ async function listMyPosts(userId) {
 
 async function findShipperMatchesForClientPost(post, { limit = 6 } = {}) {
   if (!post) return [];
-  const { data, error } = await supabase
+  let query = supabase
     .from(SHIPPER_TABLE)
     .select(`*, users:user (${USER_SELECT})`)
     .eq("origin_wilaya", post.origin_wilaya)
-    .eq("destination", post.destination)
+    .eq("destination", post.destination);
+
+  if (post.origin_commune) {
+    query = query.eq("origin_commune", post.origin_commune);
+  }
+  if (post.destination_commune) {
+    query = query.eq("destination_commune", post.destination_commune);
+  }
+
+  const { data, error } = await query
     .order("created_at", { ascending: false })
     .limit(limit);
+
   if (error) throw error;
   return (data || []).map(decorateShipperPost);
 }
 
 async function findClientMatchesForShipperPost(post, { limit = 6 } = {}) {
   if (!post) return [];
-  const { data, error } = await supabase
+  let query = supabase
     .from(CLIENT_TABLE)
     .select(`*, users:user (${USER_SELECT})`)
     .eq("origin_wilaya", post.origin_wilaya)
-    .eq("destination", post.destination)
+    .eq("destination", post.destination);
+
+  if (post.origin_commune) {
+    query = query.eq("origin_commune", post.origin_commune);
+  }
+  if (post.destination_commune) {
+    query = query.eq("destination_commune", post.destination_commune);
+  }
+
+  const { data, error } = await query
     .order("created_at", { ascending: false })
     .limit(limit);
+
   if (error) throw error;
   return data || [];
 }

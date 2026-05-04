@@ -29,21 +29,26 @@ function validateRouteFields({ origin_wilaya, destination }) {
   if (!origin_wilaya || !destination) {
     return "Origin and destination are required.";
   }
-  if (origin_wilaya === destination) {
-    return "Origin and destination must be different.";
-  }
   return null;
 }
 
 async function getShipperPosts(req, res, next) {
   try {
-    const { origin_wilaya, destination, type, q } = req.query;
+    const { origin_wilaya, origin_commune, destination, destination_commune, type, q, min_weight, max_weight, min_volume, max_volume, date_from, date_to } = req.query;
     const { limit, offset } = parsePagination(req.query);
 
     const posts = await Posts.listShipperPosts({
       origin_wilaya,
+      origin_commune,
       destination,
+      destination_commune,
       type,
+      min_weight: parseNumber(min_weight),
+      max_weight: parseNumber(max_weight),
+      min_volume: parseNumber(min_volume),
+      max_volume: parseNumber(max_volume),
+      date_from,
+      date_to,
       q,
       limit,
       offset,
@@ -57,12 +62,20 @@ async function getShipperPosts(req, res, next) {
 
 async function getClientPosts(req, res, next) {
   try {
-    const { origin_wilaya, destination, q } = req.query;
+    const { origin_wilaya, origin_commune, destination, destination_commune, q, min_weight, max_weight, min_volume, max_volume, date_from, date_to } = req.query;
     const { limit, offset } = parsePagination(req.query);
 
     const posts = await Posts.listClientPosts({
       origin_wilaya,
+      origin_commune,
       destination,
+      destination_commune,
+      min_weight: parseNumber(min_weight),
+      max_weight: parseNumber(max_weight),
+      min_volume: parseNumber(min_volume),
+      max_volume: parseNumber(max_volume),
+      date_from,
+      date_to,
       q,
       limit,
       offset,
@@ -99,7 +112,9 @@ async function createShipperPost(req, res, next) {
     const userId = req.user?.userId;
     const {
       origin_wilaya,
+      origin_commune,
       destination,
+      destination_commune,
       wilaya_passage,
       type,
       weight,
@@ -116,7 +131,9 @@ async function createShipperPost(req, res, next) {
     const post = await Posts.createShipperPost({
       user: userId,
       origin_wilaya,
+      origin_commune,
       destination,
+      destination_commune,
       wilaya_passage,
       type,
       weight: parseNumber(weight),
@@ -138,7 +155,9 @@ async function createClientPost(req, res, next) {
     const userId = req.user?.userId;
     const {
       origin_wilaya,
+      origin_commune,
       destination,
+      destination_commune,
       weight,
       volume,
       phone,
@@ -153,7 +172,9 @@ async function createClientPost(req, res, next) {
     const post = await Posts.createClientPost({
       user: userId,
       origin_wilaya,
+      origin_commune,
       destination,
+      destination_commune,
       weight: parseNumber(weight),
       volume: parseNumber(volume),
       phone,
@@ -178,7 +199,9 @@ async function updateShipperPost(req, res, next) {
 
     const {
       origin_wilaya,
+      origin_commune,
       destination,
+      destination_commune,
       wilaya_passage,
       type,
       weight,
@@ -195,7 +218,9 @@ async function updateShipperPost(req, res, next) {
     const post = await Posts.updateShipperPost(req.params.id, {
       user: existing.user?.id ?? existing.user,
       origin_wilaya,
+      origin_commune,
       destination,
+      destination_commune,
       wilaya_passage,
       type,
       weight: parseNumber(weight),
@@ -222,7 +247,9 @@ async function updateClientPost(req, res, next) {
 
     const {
       origin_wilaya,
+      origin_commune,
       destination,
+      destination_commune,
       weight,
       volume,
       phone,
@@ -237,7 +264,9 @@ async function updateClientPost(req, res, next) {
     const post = await Posts.updateClientPost(req.params.id, {
       user: existing.user?.id ?? existing.user,
       origin_wilaya,
+      origin_commune,
       destination,
+      destination_commune,
       weight: parseNumber(weight),
       volume: parseNumber(volume),
       phone,
